@@ -14,3 +14,6 @@ create index focus_sessions_user_started_idx on focus_sessions (user_id, started
 
 -- У пользователя может быть только одна активная сессия фокуса
 create unique index focus_sessions_one_active_idx on focus_sessions (user_id) where status_id = 1;
+
+-- Поиск сессий фокуса по комнате.
+create index focus_sessions_room_idx on focus_sessions (room_id) where room_id is not null;
