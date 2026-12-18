@@ -23,12 +23,12 @@ public class RoomInput : RoomSettings
     [MaxLength(1000, ErrorMessage = "Описание комнаты не должно превышать 1000 символов")]
     public string? Description { get; set; }
     public string Category { get; set; } = "";
-    public Guid? PreviousMembershipId { get; set; }
+    public long? PreviousMembershipId { get; set; }
 }
 
 // Пустой запрос — вход из открытого каталога. Для других способов передают одно из двух полей.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public record RoomAccess(Guid? InvitationId, string? Url);
+public record RoomAccess(long? InvitationId, string? Url);
 
 public record MessageInput(string Text);
 public record RoomLink(string Url);

@@ -6,7 +6,7 @@
 @roomLink = replace-with-link
 @invitationId = replace-with-invitation-id
 
-### Регистрация в тестовом режиме. Подставьте значение token из ответа в @token.
+### Регистрация в подключённой базе данных. Подставьте значение token из ответа в @token.
 POST {{api}}/auth/register
 Content-Type: application/json
 
@@ -102,7 +102,7 @@ POST {{api}}/focus/sessions
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "roomId": "{{roomId}}" }
+{ "roomId": {{roomId}} }
 
 ### Ручное завершение фокуса в комнате
 POST {{api}}/focus/sessions/{{sessionId}}/finish
@@ -138,7 +138,7 @@ POST {{api}}/rooms/{{roomId}}/join
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "invitationId": "{{invitationId}}" }
+{ "invitationId": {{invitationId}} }
 
 ### Выход
 POST {{api}}/auth/logout

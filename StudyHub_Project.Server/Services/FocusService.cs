@@ -6,7 +6,7 @@ using StudyHub_Project.Server.Models;
 
 namespace StudyHub_Project.Server.Services;
 
-public class FocusService(IFocusSessionRepository sessions, CommunityState community, TimeProvider clock,
+public class FocusService(IFocusSessionRepository sessions, RoomRepository rooms, TimeProvider clock,
     LiveUpdates updates)
 {
     private const int MaxSeconds = 12 * 60 * 60;
@@ -24,8 +24,6 @@ public class FocusService(IFocusSessionRepository sessions, CommunityState commu
     private FocusSession Prepare(FocusSession session)
     {
         session.ServerTime = Now;
-        if (community.SessionRooms.TryGetValue(session.Id, out var roomId))
-            session.RoomId = roomId;
         return session;
     }
 
@@ -37,11 +35,16 @@ public class FocusService(IFocusSessionRepository sessions, CommunityState commu
         return session.Status == FocusSessionStatus.Active ? session : null;
     }
 
+    public Dictionary<Guid, FocusSession> ActiveInRoom(long roomId) =>
+        sessions.ActiveInRoom(roomId).Select(Refresh)
+            .Where(s => s.Status == FocusSessionStatus.Active)
+            .ToDictionary(s => s.UserId);
+
     public FocusSession Start(Guid userId, StartFocusRequest input)
     {
         if (input.RoomId.HasValue)
         {
-            if (community.Current(userId)?.Id != input.RoomId)
+            if (rooms.CurrentId(userId) != input.RoomId)
                 throw new ApiException(403, "Сначала присоединитесь к комнате");
             if (input.PlannedSeconds != null)
                 throw new ApiException(400, "Для фокуса в комнате длительность не задаётся");
@@ -68,7 +71,6 @@ public class FocusService(IFocusSessionRepository sessions, CommunityState commu
             PlannedSeconds = input.PlannedSeconds ?? MaxSeconds
         };
         sessions.Add(session);
-        if (input.RoomId.HasValue) community.SessionRooms[session.Id] = input.RoomId.Value;
         Touch(session);
         return Prepare(session);
     }
@@ -133,7 +135,7 @@ public class FocusService(IFocusSessionRepository sessions, CommunityState commu
         return result;
     }
 
-    public void Interrupt(Guid userId, Guid? roomId = null, long? sessionId = null, DateTimeOffset? at = null)
+    public void Interrupt(Guid userId, long? roomId = null, long? sessionId = null, DateTimeOffset? at = null)
     {
         var session = sessionId.HasValue ? sessions.Find(userId, sessionId.Value) : sessions.Active(userId);
         if (session == null) return;
@@ -178,7 +180,7 @@ public class FocusService(IFocusSessionRepository sessions, CommunityState commu
         session.EndedAt = end;
         session.Status = status;
         sessions.Finish(session);
-        if (session.RoomId is Guid id && community.Rooms.TryGetValue(id, out var room))
+        if (session.RoomId is long id && rooms.Find(id) is { } room)
             updates.ForMembers(room);
         return Prepare(session);
     }
@@ -192,12 +194,12 @@ public class FocusService(IFocusSessionRepository sessions, CommunityState commu
 
     private void Touch(FocusSession session)
     {
-        if (session.RoomId is Guid id && community.Rooms.TryGetValue(id, out var room)
+        if (session.RoomId is long id && rooms.Find(id) is { } room
             && room.Members.TryGetValue(session.UserId, out var member))
         {
             // Запоздалое сохранение не продлевает участие и не отменяет более новое действие в чате.
             var actionTime = session.EndedAt ?? Now;
-            if (actionTime > member.LastAction) member.LastAction = actionTime;
+            if (actionTime > member.LastAction) rooms.Touch(id, session.UserId, actionTime);
             updates.ForMembers(room);
         }
     }

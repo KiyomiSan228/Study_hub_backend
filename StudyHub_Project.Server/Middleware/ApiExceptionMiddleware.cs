@@ -1,3 +1,4 @@
+using Npgsql;
 using StudyHub_Project.Server.Exceptions;
 
 namespace StudyHub_Project.Server.Middleware;
@@ -14,6 +15,27 @@ public class ApiExceptionMiddleware(RequestDelegate next, ILogger<ApiExceptionMi
         {
             context.Response.StatusCode = error.StatusCode;
             await context.Response.WriteAsJsonAsync(new { message = error.Message });
+        }
+        catch (PostgresException error) when (!context.Response.HasStarted &&
+            error.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            // Между проверкой и вставкой другой запрос мог занять то же значение.
+            var message = error.ConstraintName switch
+            {
+                "users_email_key" or "users_email_lower_idx" => "Этот e-mail уже используется",
+                "users_username_lower_idx" => "Этот юзернейм уже используется",
+                "users_phone_key" => "Этот номер уже используется",
+                "rooms_active_slug_idx" => "Этот адрес комнаты уже используется",
+                _ => "Данные уже изменились. Обновите страницу"
+            };
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            await context.Response.WriteAsJsonAsync(new { message });
+        }
+        catch (NpgsqlException error) when (!context.Response.HasStarted && error.IsTransient)
+        {
+            logger.LogError(error, "Ошибка подключения к PostgreSQL");
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await context.Response.WriteAsJsonAsync(new { message = FailureMessage(context.Request) });
         }
         catch (Exception error) when (!context.Response.HasStarted)
         {

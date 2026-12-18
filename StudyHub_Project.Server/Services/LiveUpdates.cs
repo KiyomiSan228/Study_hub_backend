@@ -10,10 +10,25 @@ namespace StudyHub_Project.Server.Services;
 public class StudyHubHub : Hub { }
 
 public class LiveUpdates(IHubContext<StudyHubHub> hub, TimeProvider clock,
-    ILogger<LiveUpdates> logger) : IAsyncActionFilter
+    RoomNotifications notifications, ILogger<LiveUpdates> logger) : IAsyncActionFilter
 {
     private readonly HashSet<string> recipients = new();
     private bool publicRoomChanged;
+    private readonly Dictionary<Guid, string?> pendingNotices = new();
+    private readonly HashSet<long> changedRooms = new();
+
+    public void Notify(Guid user, string notice) => pendingNotices[user] = notice;
+
+    public string? ReadNotice(Guid user)
+    {
+        if (!pendingNotices.TryGetValue(user, out var notice))
+            notifications.Notices.TryGetValue(user, out notice);
+        pendingNotices[user] = null;
+        return notice;
+    }
+
+    public void WatchLink(long room, Guid user) =>
+        notifications.LinkReaders.GetOrAdd(room, _ => new()).TryAdd(user, true);
 
     public void ForUser(Guid id) => recipients.Add(id.ToString());
 
@@ -26,22 +41,29 @@ public class LiveUpdates(IHubContext<StudyHubHub> hub, TimeProvider clock,
     {
         if (wasPublic || !room.IsPrivate) publicRoomChanged = true;
         ForMembers(room);
-        // Для следующего обновления клиент повторно открывает карточку по действующей ссылке.
-        foreach (var reader in room.LinkReaders) ForUser(reader);
-        room.LinkReaders.Clear();
+        changedRooms.Add(room.Id);
         foreach (var invitation in room.Invitations)
             if (invitation.ExpiresAt > clock.GetUtcNow()) ForUser(invitation.Recipient);
     }
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        // Отправляем уведомления после обработки запроса и освобождения общей блокировки.
+        // Отправляем уведомления после обработки запроса и фиксации транзакции.
         var result = await next();
         if (result.Exception == null) await PublishAsync();
     }
 
     public async Task PublishAsync()
     {
+        // Если запись в базе откатилась, не теряем уведомления и подписки.
+        foreach (var (user, notice) in pendingNotices)
+        {
+            if (notice == null) notifications.Notices.TryRemove(user, out _);
+            else notifications.Notices[user] = notice;
+        }
+        foreach (var id in changedRooms)
+            if (notifications.LinkReaders.TryRemove(id, out var readers))
+                foreach (var reader in readers.Keys) ForUser(reader);
         if (!publicRoomChanged && recipients.Count == 0) return;
         try
         {

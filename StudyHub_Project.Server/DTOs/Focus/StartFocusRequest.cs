@@ -7,7 +7,7 @@ namespace StudyHub_Project.Server.DTOs.Focus;
 public class StartFocusRequest
 {
     public int? PlannedSeconds { get; set; }
-    public Guid? RoomId { get; set; }
+    public long? RoomId { get; set; }
     // Передаётся только после подтверждения переключения режима.
     public long? ReplaceSessionId { get; set; }
 }

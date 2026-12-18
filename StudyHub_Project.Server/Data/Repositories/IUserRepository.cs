@@ -6,6 +6,7 @@ public interface IUserRepository
 {
     UserAccount? Find(Guid id);
     UserAccount? ByLogin(string login);
+    bool UsernameTaken(Guid? id, string username);
     void Add(UserAccount user);
     void Update(UserAccount user);
     void Delete(Guid id);

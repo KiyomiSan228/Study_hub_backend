@@ -1,12 +1,11 @@
 using System.Net.Mail;
 using System.Text.RegularExpressions;
-using StudyHub_Project.Server.Data;
 using StudyHub_Project.Server.Data.Repositories;
 using StudyHub_Project.Server.Exceptions;
 
 namespace StudyHub_Project.Server.Services;
 
-public class UserValidation(IUserRepository users, CommunityState community)
+public class UserValidation(IUserRepository users)
 {
     public static string Email(string value)
     {
@@ -37,8 +36,7 @@ public class UserValidation(IUserRepository users, CommunityState community)
         if (name.Length > 50) throw new ApiException(400, "Имя слишком длинное");
         if (!Regex.IsMatch(username, @"^[A-Za-z0-9_]{3,30}\z"))
             throw new ApiException(400, "Укажите юзернейм из 3–30 латинских букв, цифр или знаков подчёркивания");
-        if (community.Profiles.Values.Any(p => p.Id != id &&
-            p.Username.Equals(username, StringComparison.OrdinalIgnoreCase)))
+        if (users.UsernameTaken(id, username))
             throw new ApiException(409, "Этот юзернейм уже используется");
         if (users.ByLogin(email) is { } emailOwner && emailOwner.Id != id)
             throw new ApiException(409, "Этот e-mail уже используется");

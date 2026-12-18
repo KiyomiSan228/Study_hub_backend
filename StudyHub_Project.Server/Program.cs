@@ -1,3 +1,4 @@
+using Npgsql;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -26,7 +27,7 @@ public static class StudyHubApplication
         services.AddControllers(options =>
         {
             options.Filters.AddService<LiveUpdates>();
-            options.Filters.Add<InMemoryRequestFilter>();
+            options.Filters.Add<TransactionFilter>();
         })
             .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(
                 new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
@@ -49,16 +50,21 @@ public static class StudyHubApplication
             .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<RequestGate>();
-        services.AddSingleton<CommunityState>();
-
-        // Для подключения базы данных здесь можно заменить реализации тех же интерфейсов.
-        services.AddSingleton<InMemoryDataStore>();
-        services.AddScoped<IUserRepository, InMemoryUserRepository>();
-        services.AddScoped<ITaskRepository, InMemoryTaskRepository>();
-        services.AddScoped<INoteRepository, InMemoryNoteRepository>();
-        services.AddScoped<ICampfireRepository, InMemoryCampfireRepository>();
-        services.AddScoped<IFocusSessionRepository, InMemoryFocusSessionRepository>();
+        Database.ConfigureMapping();
+        var connection = new NpgsqlConnectionStringBuilder(
+            builder.Configuration.GetConnectionString("StudyHub")
+            ?? "Host=localhost;Port=5433;Database=studyhub;Username=postgres");
+        connection.Password ??= builder.Configuration["POSTGRES_PASSWORD"];
+        services.AddSingleton(_ => NpgsqlDataSource.Create(connection.ConnectionString));
+        services.AddScoped<Database>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ITaskRepository, TaskRepository>();
+        services.AddScoped<INoteRepository, NoteRepository>();
+        services.AddScoped<ICampfireRepository, CampfireRepository>();
+        services.AddScoped<IFocusSessionRepository, FocusSessionRepository>();
+        services.AddScoped<FriendRepository>();
+        services.AddScoped<RoomRepository>();
+        services.AddSingleton<RoomNotifications>();
 
         services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
         services.AddScoped<StatisticsService>();
@@ -93,7 +99,6 @@ public static class StudyHubApplication
         });
 
         var app = builder.Build();
-        app.Logger.LogWarning("Данные хранятся в памяти и будут потеряны после остановки сервера.");
         if (app.Environment.IsDevelopment())
         {
             app.UseSwagger();

@@ -9,7 +9,7 @@ using StudyHub_Project.Server.Models;
 
 namespace StudyHub_Project.Server.Services;
 
-public class AuthService(IUserRepository users, ICampfireRepository fires, CommunityState community,
+public class AuthService(IUserRepository users, ICampfireRepository fires, RoomRepository memberships,
     UserValidation validation, IPasswordHasher<UserAccount> hasher, TimeProvider clock,
     RoomService rooms, FocusService focus)
 {
@@ -28,7 +28,6 @@ public class AuthService(IUserRepository users, ICampfireRepository fires, Commu
         user.PasswordHash = hasher.HashPassword(user, request.Password);
         users.Add(user);
         fires.Save(new Campfire { UserId = user.Id, UpdatedAt = clock.GetUtcNow() });
-        community.Profiles[user.Id] = new Profile(user.Id, user.Username, user.Name);
         return OpenSession(user);
     }
 
@@ -44,8 +43,8 @@ public class AuthService(IUserRepository users, ICampfireRepository fires, Commu
         };
         if (!correctMethod) user = null;
 
-        var now = clock.GetUtcNow();
         var recent = users.LastAttempts(user?.Id, login);
+        var now = clock.GetUtcNow();
         int failures = 0;
         foreach (var attempt in recent)
         {
@@ -61,8 +60,7 @@ public class AuthService(IUserRepository users, ICampfireRepository fires, Commu
             failures = 0;
         }
 
-        bool success = user != null &&
-            hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) != PasswordVerificationResult.Failed;
+        bool success = user != null && PasswordMatches(user, request.Password);
         users.LogAttempt(new LoginAttempt
         {
             UserId = user?.Id, Login = login, Success = success, AttemptedAt = now
@@ -73,6 +71,19 @@ public class AuthService(IUserRepository users, ICampfireRepository fires, Commu
             return null;
         }
         return OpenSession(user!);
+    }
+
+    // Повреждённый или чужой формат хеша не должен приводить к ошибке 500.
+    public bool PasswordMatches(UserAccount user, string password)
+    {
+        try
+        {
+            return hasher.VerifyHashedPassword(user, user.PasswordHash, password) != PasswordVerificationResult.Failed;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     private AuthResponse OpenSession(UserAccount user)
@@ -88,7 +99,7 @@ public class AuthService(IUserRepository users, ICampfireRepository fires, Commu
         return new UserResponse
         {
             Id = id, Name = user.Name, Email = user.Email, Phone = user.Phone,
-            Username = community.Profiles.GetValueOrDefault(id)?.Username ?? user.Username
+            Username = user.Username
         };
     }
 
@@ -105,7 +116,7 @@ public class AuthService(IUserRepository users, ICampfireRepository fires, Commu
         if (request.EndedAt == default || request.EndedAt > clock.GetUtcNow() ||
             (request.SessionId == null && request.MembershipId == null))
             throw new ApiException(400, "Укажите время выхода и идентификаторы прежней сессии или участия");
-        var room = community.Current(userId);
+        var room = memberships.Current(userId);
         bool sameMember = room != null && room.Members[userId].Id == request.MembershipId;
         if (sameMember && room!.Members[userId].LastAction > request.EndedAt)
             throw new ApiException(409, "Участие в комнате уже изменилось");

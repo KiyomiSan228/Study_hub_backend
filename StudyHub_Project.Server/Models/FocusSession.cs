@@ -15,7 +15,7 @@ public class FocusSession
 {
     public long Id { get; set; }
     [JsonIgnore] public Guid UserId { get; set; }
-    public Guid? RoomId { get; set; }
+    public long? RoomId { get; set; }
     public int PlannedSeconds { get; set; }
     public FocusSessionStatus Status { get; set; } = FocusSessionStatus.Active;
     public DateTimeOffset StartedAt { get; set; }
