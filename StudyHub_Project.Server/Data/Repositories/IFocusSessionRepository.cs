@@ -1,22 +1,15 @@
-﻿using StudyHub_Project.Server.Models;
+using StudyHub_Project.Server.Models;
 
 namespace StudyHub_Project.Server.Data.Repositories;
 
 public interface IFocusSessionRepository
 {
-    IReadOnlyCollection<FocusSession> GetAll(
-        int userId);
-
-    FocusSession? GetById(
-        int userId,
-        int id);
-
-    FocusSession Add(
-        FocusSession session);
-
-    FocusSession Update(
-        FocusSession session);
-
-    void DeleteAllByUserId(
-        int userId);
+    IReadOnlyList<FocusSession> List(Guid userId);
+    FocusSession? Active(Guid userId);
+    FocusSession? Find(Guid userId, long id);
+    IReadOnlyList<Guid> DueUsers();
+    void Add(FocusSession session);
+    void Pause(FocusPause pause);
+    void Resume(FocusPause pause);
+    void Finish(FocusSession session);
 }

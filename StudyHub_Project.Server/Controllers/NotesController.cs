@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using StudyHub_Project.Server.DTOs.Notes;
@@ -51,9 +51,9 @@ public class NotesController : ControllerBase
     }
 
 
-    [HttpPut("{id:int}")]
+    [HttpPut("{id:long}")]
     public ActionResult<Note> Update(
-        int id,
+        long id,
         [FromBody] UpdateNoteRequest request)
     {
         return Ok(
@@ -64,9 +64,9 @@ public class NotesController : ControllerBase
     }
 
 
-    [HttpDelete("{id:int}")]
+    [HttpDelete("{id:long}")]
     public IActionResult Delete(
-        int id)
+        long id)
     {
         _noteService.Delete(
             User.GetRequiredUserId(),

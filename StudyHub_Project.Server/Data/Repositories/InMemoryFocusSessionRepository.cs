@@ -1,130 +1,30 @@
-﻿using StudyHub_Project.Server.Models;
+using StudyHub_Project.Server.Models;
 
 namespace StudyHub_Project.Server.Data.Repositories;
 
-public class InMemoryFocusSessionRepository : IFocusSessionRepository
+public class InMemoryFocusSessionRepository(InMemoryDataStore store, TimeProvider clock) : IFocusSessionRepository
 {
-    private readonly InMemoryDataStore _dataStore;
+    public IReadOnlyList<FocusSession> List(Guid userId) =>
+        store.Sessions.Values.Where(s => s.UserId == userId).OrderByDescending(s => s.Id).ToList();
 
-    public InMemoryFocusSessionRepository(
-        InMemoryDataStore dataStore)
+    public FocusSession? Active(Guid userId) =>
+        store.Sessions.Values.SingleOrDefault(s => s.UserId == userId && s.Status == FocusSessionStatus.Active);
+
+    public FocusSession? Find(Guid userId, long id) =>
+        store.Sessions.TryGetValue(id, out var session) && session.UserId == userId ? session : null;
+
+    public IReadOnlyList<Guid> DueUsers() => store.Sessions.Values
+        .Where(s => s.Status == FocusSessionStatus.Active && s.Deadline <= clock.GetUtcNow())
+        .Select(s => s.UserId).ToList();
+
+    public void Add(FocusSession session)
     {
-        _dataStore = dataStore;
+        session.Id = store.NextId++;
+        store.Sessions.Add(session.Id, session);
     }
 
-    public IReadOnlyCollection<FocusSession> GetAll(
-        int userId)
-    {
-        return _dataStore.FocusSessions
-            .Values
-            .Where(session =>
-                session.UserId == userId)
-            .OrderByDescending(session =>
-                session.StartedAt)
-            .ToList();
-    }
-
-    public FocusSession? GetById(
-        int userId,
-        int id)
-    {
-        var found =
-            _dataStore.FocusSessions.TryGetValue(
-                id,
-                out var session);
-
-
-        if (!found || session is null)
-        {
-            return null;
-        }
-
-
-        if (session.UserId != userId)
-        {
-            return null;
-        }
-
-
-        return session;
-    }
-
-    public FocusSession Add(
-        FocusSession session)
-    {
-
-        if (session.UserId <= 0)
-        {
-            throw new InvalidOperationException(
-                "У Focus-сессии не указан пользователь.");
-        }
-
-        session.Id =
-            _dataStore.GetNextFocusSessionId();
-
-        var added =
-            _dataStore.FocusSessions.TryAdd(
-                session.Id,
-                session);
-
-
-        if (!added)
-        {
-            throw new InvalidOperationException(
-                "Не удалось сохранить Focus-сессию.");
-        }
-
-
-        return session;
-    }
-
-    public FocusSession Update(
-        FocusSession session)
-    {
-        var found =
-            _dataStore.FocusSessions.TryGetValue(
-                session.Id,
-                out var existingSession);
-
-
-        if (!found || existingSession is null)
-        {
-            throw new KeyNotFoundException(
-                "Focus-сессия не найдена.");
-        }
-
-
-        if (existingSession.UserId != session.UserId)
-        {
-            throw new InvalidOperationException(
-                "Нельзя изменить чужую Focus-сессию.");
-        }
-
-
-        _dataStore.FocusSessions[session.Id] =
-            session;
-
-
-        return session;
-    }
-
-    public void DeleteAllByUserId(
-        int userId)
-    {
-        var sessionIds =
-            _dataStore.FocusSessions
-                .Values
-                .Where(session =>
-                    session.UserId == userId)
-                .Select(session =>
-                    session.Id)
-                .ToList();
-
-        foreach (var sessionId in sessionIds)
-        {
-            _dataStore.FocusSessions.TryRemove(
-                sessionId,
-                out _);
-        }
-    }
+    // В памяти хранится тот же объект с коллекцией пауз, который меняет сервис.
+    public void Pause(FocusPause pause) { }
+    public void Resume(FocusPause pause) { }
+    public void Finish(FocusSession session) { }
 }

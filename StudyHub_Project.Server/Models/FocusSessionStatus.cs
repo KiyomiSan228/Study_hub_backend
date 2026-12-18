@@ -1,8 +1,8 @@
-﻿namespace StudyHub_Project.Server.Models;
+namespace StudyHub_Project.Server.Models;
 
 public enum FocusSessionStatus
 {
-    Active,
+    Active = 1,
     Completed,
     Interrupted
 }

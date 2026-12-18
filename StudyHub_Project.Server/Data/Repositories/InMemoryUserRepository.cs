@@ -1,117 +1,46 @@
-﻿using StudyHub_Project.Server.Models;
+using StudyHub_Project.Server.Models;
 
 namespace StudyHub_Project.Server.Data.Repositories;
 
-public class InMemoryUserRepository : IUserRepository
+public class InMemoryUserRepository(InMemoryDataStore store) : IUserRepository
 {
-    private readonly InMemoryDataStore _dataStore;
+    public UserAccount? Find(Guid id) => store.Users.GetValueOrDefault(id);
 
+    public UserAccount? ByLogin(string login) =>
+        store.Users.Values.FirstOrDefault(u => u.Email == login || u.Phone == login);
 
-    public InMemoryUserRepository(
-        InMemoryDataStore dataStore)
+    public void Add(UserAccount user) => store.Users.Add(user.Id, user);
+    public void Update(UserAccount user) => store.Users[user.Id] = user;
+
+    public void Delete(Guid id)
     {
-        _dataStore = dataStore;
+        store.Users.Remove(id);
+        store.Fires.Remove(id);
+        foreach (var task in store.Tasks.Values.Where(t => t.UserId == id).ToList())
+            store.Tasks.Remove(task.Id);
+        foreach (var note in store.Notes.Values.Where(n => n.UserId == id).ToList())
+            store.Notes.Remove(note.Id);
+        foreach (var session in store.Sessions.Values.Where(s => s.UserId == id).ToList())
+            store.Sessions.Remove(session.Id);
+        foreach (var token in store.Tokens.Where(t => t.Value.UserId == id))
+            store.Tokens.TryRemove(token.Key, out _);
+        store.Attempts.RemoveAll(a => a.UserId == id);
     }
 
-    public UserAccount? GetById(int id)
-    {
-        var found = _dataStore.Users.TryGetValue(
-            id,
-            out var user);
+    public void OpenSession(Guid id, string hash, DateTimeOffset expires) =>
+        store.Tokens[hash] = (id, expires);
 
-        return found
-            ? user
-            : null;
-    }
+    public Guid? Authenticate(string hash, DateTimeOffset now) =>
+        store.Tokens.TryGetValue(hash, out var token) && token.Expires > now ? token.UserId : null;
 
-    public UserAccount? GetByEmail(string email)
-    {
-        return _dataStore.Users
-            .Values
-            .FirstOrDefault(user =>
-                string.Equals(
-                    user.Email,
-                    email,
-                    StringComparison.OrdinalIgnoreCase));
-    }
+    public void Revoke(string hash, DateTimeOffset now) => store.Tokens.TryRemove(hash, out _);
 
-    public UserAccount? GetByPhone(string phone)
-    {
-        return _dataStore.Users
-            .Values
-            .FirstOrDefault(user =>
-                user.Phone == phone);
-    }
+    public IReadOnlyList<LoginAttempt> LastAttempts(Guid? id, string login) =>
+        store.Attempts.Where(a => id != null ? a.UserId == id : a.UserId == null && a.Login == login)
+            .TakeLast(5).Reverse().ToList();
 
-    public bool EmailExists(
-        string email,
-        int? exceptUserId = null)
-    {
-        return _dataStore.Users
-            .Values
-            .Any(user =>
-                user.Id != exceptUserId &&
-                string.Equals(
-                    user.Email,
-                    email,
-                    StringComparison.OrdinalIgnoreCase));
-    }
+    public void ClearFailures(Guid? id, string login) => store.Attempts.RemoveAll(a =>
+        !a.Success && (id != null ? a.UserId == id : a.UserId == null && a.Login == login));
 
-
-    public bool PhoneExists(
-        string phone,
-        int? exceptUserId = null)
-    {
-        return _dataStore.Users
-            .Values
-            .Any(user =>
-                user.Id != exceptUserId &&
-                user.Phone == phone);
-    }
-
-    public UserAccount Add(UserAccount user)
-    {
-        user.Id =
-            _dataStore.GetNextUserId();
-
-
-        var added =
-            _dataStore.Users.TryAdd(
-                user.Id,
-                user);
-
-
-        if (!added)
-        {
-            throw new InvalidOperationException(
-                "Не удалось сохранить пользователя.");
-        }
-
-
-        return user;
-    }
-
-    public UserAccount Update(UserAccount user)
-    {
-
-        if (!_dataStore.Users.ContainsKey(
-                user.Id))
-        {
-            throw new KeyNotFoundException(
-                "Пользователь не найден.");
-        }
-
-        _dataStore.Users[user.Id] =
-            user;
-
-
-        return user;
-    }
-
-    public bool Delete(int id)
-    {
-        return _dataStore.Users.TryRemove(
-            id,
-            out _);
-    }
+    public void LogAttempt(LoginAttempt attempt) => store.Attempts.Add(attempt);
 }

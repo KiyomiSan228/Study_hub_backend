@@ -1,18 +1,18 @@
-﻿using StudyHub_Project.Server.Exceptions;
+using StudyHub_Project.Server.Exceptions;
 using System.Security.Claims;
 
 namespace StudyHub_Project.Server.Extensions;
 
 public static class ClaimsPrincipalExtensions
 {
-    public static int GetRequiredUserId(
+    public static Guid GetRequiredUserId(
         this ClaimsPrincipal user)
     {
         var value =
             user.FindFirstValue(
                 ClaimTypes.NameIdentifier);
 
-        if (!int.TryParse(
+        if (!Guid.TryParse(
                 value,
                 out var userId))
         {

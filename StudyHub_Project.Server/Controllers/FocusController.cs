@@ -1,6 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-
 using StudyHub_Project.Server.DTOs.Focus;
 using StudyHub_Project.Server.Extensions;
 using StudyHub_Project.Server.Models;
@@ -8,58 +7,32 @@ using StudyHub_Project.Server.Services;
 
 namespace StudyHub_Project.Server.Controllers;
 
-[ApiController]
-[Authorize]
-[Route("api/focus")]
-public class FocusController : ControllerBase
+[ApiController, Authorize, Route("api/focus/sessions")]
+public class FocusController(FocusService focus) : ControllerBase
 {
-    private readonly FocusService _focusService;
+    private Guid UserId => User.GetRequiredUserId();
 
+    [HttpGet]
+    public IReadOnlyList<FocusSession> GetSessions() => focus.GetAll(UserId);
 
-    public FocusController(
-        FocusService focusService)
-    {
-        _focusService =
-            focusService;
-    }
+    // Если браузер был закрыт, по сохранённому id можно получить и итог уже закончившейся сессии.
+    [HttpGet("{id:long}")]
+    public FocusSession Get(long id) => focus.Get(UserId, id);
 
+    [HttpGet("active")]
+    public ActionResult<FocusSession> Active() =>
+        focus.Active(UserId) is { } session ? Ok(session) : NoContent();
 
-    [HttpGet("sessions")]
-    public ActionResult<
-        IReadOnlyCollection<FocusSession>>
-        GetSessions()
-    {
-        return Ok(
-            _focusService.GetAll(
-                User.GetRequiredUserId()));
-    }
+    [HttpPost]
+    public ActionResult<FocusSession> Start(StartFocusRequest request) =>
+        StatusCode(201, focus.Start(UserId, request));
 
+    [HttpPost("{id:long}/pause")]
+    public FocusSession Pause(long id) => focus.SetPaused(UserId, id, true);
 
-    [HttpPost("sessions")]
-    public ActionResult<FocusSession> Start(
-        [FromBody] StartFocusRequest request)
-    {
-        var session =
-            _focusService.Start(
-                User.GetRequiredUserId(),
-                request);
+    [HttpPost("{id:long}/resume")]
+    public FocusSession Resume(long id) => focus.SetPaused(UserId, id, false);
 
-
-        return StatusCode(
-            StatusCodes.Status201Created,
-            session);
-    }
-
-
-    [HttpPost("sessions/{id:int}/finish")]
-    public ActionResult<FocusSession> Finish(
-        int id,
-        [FromBody] FinishFocusRequest request)
-    {
-        return Ok(
-            _focusService.Finish(
-                User.GetRequiredUserId(),
-                id,
-                request));
-    }
+    [HttpPost("{id:long}/finish")]
+    public FocusSession Finish(long id, FinishFocusRequest request) => focus.Finish(UserId, id, request);
 }
