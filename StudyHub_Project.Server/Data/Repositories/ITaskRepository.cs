@@ -1,16 +1,12 @@
-﻿using StudyHub_Project.Server.Models;
+using StudyHub_Project.Server.Models;
 
-namespace StudyHub_Project.Server.Data.Repositories
+namespace StudyHub_Project.Server.Data.Repositories;
+
+public interface ITaskRepository
 {
-    public interface ITaskRepository
-    {
-        IReadOnlyCollection<StudyTask> GetAll(int userId);
-        IReadOnlyCollection<StudyTask> GetByDate(int userId, DateOnly date);
-        StudyTask? GetById(int userId, int id);
-        StudyTask Add(StudyTask task);
-        StudyTask Update(StudyTask task);
-        bool Delete(int userId, int id);
-        void DeleteAllByUserId(int userId);
-    }
+    IReadOnlyList<StudyTask> List(Guid userId, DateOnly? date = null);
+    StudyTask? Find(Guid userId, long id);
+    void Add(StudyTask task);
+    void Update(StudyTask task);
+    void Delete(Guid userId, long id);
 }
-

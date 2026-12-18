@@ -1,160 +1,27 @@
-﻿using StudyHub_Project.Server.Models;
+using StudyHub_Project.Server.Models;
 
 namespace StudyHub_Project.Server.Data.Repositories;
 
-public class InMemoryNoteRepository : INoteRepository
+public class InMemoryNoteRepository(InMemoryDataStore store) : INoteRepository
 {
-    private readonly InMemoryDataStore _dataStore;
+    public IReadOnlyList<Note> List(Guid userId) => store.Notes.Values.Where(n => n.UserId == userId)
+        .OrderByDescending(n => n.UpdatedAt).ThenByDescending(n => n.Id).ToList();
 
-    public InMemoryNoteRepository(
-        InMemoryDataStore dataStore)
+    public void Add(Note note)
     {
-        _dataStore = dataStore;
+        note.Id = store.NextId++;
+        store.Notes.Add(note.Id, note);
     }
 
-    public IReadOnlyCollection<Note> GetAll(
-        int userId)
+    public bool Update(Note note)
     {
-        return _dataStore.Notes
-            .Values
-            .Where(note =>
-                note.UserId == userId)
-            .OrderByDescending(note =>
-                note.IsPinned)
-            .ThenByDescending(note =>
-                note.UpdatedAt)
-            .ToList();
-    }
-
-    public Note? GetById(
-        int userId,
-        int id)
-    {
-        var found =
-            _dataStore.Notes.TryGetValue(
-                id,
-                out var note);
-
-
-        if (!found || note is null)
-        {
-            return null;
-        }
-
-
-        if (note.UserId != userId)
-        {
-            return null;
-        }
-
-
-        return note;
-    }
-
-    public Note Add(
-        Note note)
-    {
-        if (note.UserId <= 0)
-        {
-            throw new InvalidOperationException(
-                "У заметки не указан пользователь.");
-        }
-
-        note.Id =
-            _dataStore.GetNextNoteId();
-
-
-
-        var added =
-            _dataStore.Notes.TryAdd(
-                note.Id,
-                note);
-
-
-        if (!added)
-        {
-            throw new InvalidOperationException(
-                "Не удалось сохранить заметку.");
-        }
-
-
-        return note;
-    }
-
-    public Note Update(
-        Note note)
-    {
-        var found =
-            _dataStore.Notes.TryGetValue(
-                note.Id,
-                out var existingNote);
-
-
-        if (!found || existingNote is null)
-        {
-            throw new KeyNotFoundException(
-                "Заметка не найдена.");
-        }
-
-
-        if (existingNote.UserId != note.UserId)
-        {
-            throw new InvalidOperationException(
-                "Нельзя изменить чужую заметку.");
-        }
-
-
-        _dataStore.Notes[note.Id] =
-            note;
-
-
-        return note;
-    }
-
-    public bool Delete(
-        int userId,
-        int id)
-    {
-        var found =
-            _dataStore.Notes.TryGetValue(
-                id,
-                out var note);
-
-
-        if (!found || note is null)
-        {
+        if (!store.Notes.TryGetValue(note.Id, out var current) || current.UserId != note.UserId)
             return false;
-        }
-
-        if (note.UserId != userId)
-        {
-            return false;
-        }
-
-
-        return _dataStore.Notes.TryRemove(
-            id,
-            out _);
+        note.CreatedAt = current.CreatedAt;
+        store.Notes[note.Id] = note;
+        return true;
     }
 
-    public void DeleteAllByUserId(
-        int userId)
-    {
-
-        var noteIds =
-            _dataStore.Notes
-                .Values
-                .Where(note =>
-                    note.UserId == userId)
-                .Select(note =>
-                    note.Id)
-                .ToList();
-
-        foreach (var noteId in noteIds)
-        {
-            _dataStore.Notes.TryRemove(
-                noteId,
-                out _);
-        }
-    }
+    public bool Delete(Guid userId, long id) =>
+        store.Notes.TryGetValue(id, out var note) && note.UserId == userId && store.Notes.Remove(id);
 }

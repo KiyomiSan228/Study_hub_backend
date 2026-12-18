@@ -1,26 +1,18 @@
-﻿using StudyHub_Project.Server.Models;
+using StudyHub_Project.Server.Models;
 
 namespace StudyHub_Project.Server.Data.Repositories;
 
 public interface IUserRepository
 {
-    UserAccount? GetById(int id);
-
-    UserAccount? GetByEmail(string email);
-
-    UserAccount? GetByPhone(string phone);
-
-    bool EmailExists(
-        string email,
-        int? exceptUserId = null);
-
-    bool PhoneExists(
-        string phone,
-        int? exceptUserId = null);
-
-    UserAccount Add(UserAccount user);
-
-    UserAccount Update(UserAccount user);
-
-    bool Delete(int id);
+    UserAccount? Find(Guid id);
+    UserAccount? ByLogin(string login);
+    void Add(UserAccount user);
+    void Update(UserAccount user);
+    void Delete(Guid id);
+    void OpenSession(Guid id, string hash, DateTimeOffset expires);
+    Guid? Authenticate(string hash, DateTimeOffset now);
+    void Revoke(string hash, DateTimeOffset now);
+    IReadOnlyList<LoginAttempt> LastAttempts(Guid? id, string login);
+    void ClearFailures(Guid? id, string login);
+    void LogAttempt(LoginAttempt attempt);
 }

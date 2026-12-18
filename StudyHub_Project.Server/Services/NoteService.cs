@@ -1,193 +1,45 @@
-﻿using StudyHub_Project.Server.Data.Repositories;
+using StudyHub_Project.Server.Data.Repositories;
 using StudyHub_Project.Server.DTOs.Notes;
 using StudyHub_Project.Server.Exceptions;
 using StudyHub_Project.Server.Models;
 
 namespace StudyHub_Project.Server.Services;
 
-public class NoteService
+public class NoteService(INoteRepository notes, TimeProvider clock)
 {
-    private const int TitleMaxLength = 200;
-    private const int TextMaxLength = 5000;
+    public IReadOnlyList<Note> GetAll(Guid userId) => notes.List(userId);
 
-
-    private readonly INoteRepository _noteRepository;
-
-
-    public NoteService(
-        INoteRepository noteRepository)
+    public Note Create(Guid userId, CreateNoteRequest input)
     {
-        _noteRepository =
-            noteRepository;
+        var note = Prepare(userId, input.Title, input.Text);
+        note.CreatedAt = note.UpdatedAt;
+        notes.Add(note);
+        return note;
     }
 
-
-    public IReadOnlyCollection<Note> GetAll(
-        int userId)
+    public Note Update(Guid userId, long id, UpdateNoteRequest input)
     {
-        return _noteRepository.GetAll(
-            userId);
+        var note = Prepare(userId, input.Title, input.Text);
+        note.Id = id;
+        if (!notes.Update(note)) throw new ApiException(404, "Запись не найдена или удалена");
+        return note;
     }
 
-
-    public Note Create(
-        int userId,
-        CreateNoteRequest request)
+    public void Delete(Guid userId, long id)
     {
-        var now =
-            DateTimeOffset.UtcNow;
-
-
-        var note =
-            new Note
-            {
-                UserId = userId,
-
-                Title =
-                    NormalizeTitle(
-                        request.Title),
-
-                Text =
-                    NormalizeText(
-                        request.Text),
-
-                Category =
-                    NormalizeOptionalText(
-                        request.Category),
-
-                IsPinned = false,
-
-                CreatedAt = now,
-
-                UpdatedAt = now
-            };
-
-
-        return _noteRepository.Add(
-            note);
+        if (!notes.Delete(userId, id)) throw new ApiException(404, "Запись уже удалена");
     }
 
-
-    public Note Update(
-        int userId,
-        int id,
-        UpdateNoteRequest request)
+    private Note Prepare(Guid userId, string title, string text)
     {
-        var note =
-            _noteRepository.GetById(
-                userId,
-                id);
+        if (string.IsNullOrWhiteSpace(title)) throw new ApiException(400, "Введите заголовок");
+        if (string.IsNullOrWhiteSpace(text)) throw new ApiException(400, "Запись не может быть пустой");
+        if (title.Length > 200 || text.Length > 5000) throw new ApiException(400, "Запись слишком длинная");
 
-
-        if (note is null)
+        return new Note
         {
-            throw new ApiException(
-                404,
-                "Запись не найдена или удалена");
-        }
-
-
-        note.Title =
-            NormalizeTitle(
-                request.Title);
-
-        note.Text =
-            NormalizeText(
-                request.Text);
-
-        note.Category =
-            NormalizeOptionalText(
-                request.Category);
-
-        note.IsPinned =
-            request.IsPinned;
-
-        note.UpdatedAt =
-            DateTimeOffset.UtcNow;
-
-
-        return _noteRepository.Update(
-            note);
-    }
-
-
-    public void Delete(
-        int userId,
-        int id)
-    {
-        if (!_noteRepository.Delete(
-                userId,
-                id))
-        {
-            throw new ApiException(
-                404,
-                "Запись уже удалена");
-        }
-    }
-
-
-    private static string? NormalizeTitle(
-        string? title)
-    {
-        if (string.IsNullOrWhiteSpace(
-                title))
-        {
-            return null;
-        }
-
-
-        var normalized =
-            title.Trim();
-
-
-        if (normalized.Length >
-            TitleMaxLength)
-        {
-            throw new ApiException(
-                400,
-                $"Заголовок не должен быть длиннее {TitleMaxLength} символов");
-        }
-
-
-        return normalized;
-    }
-
-
-    private static string NormalizeText(
-        string text)
-    {
-        var normalized =
-            text.Trim();
-
-
-        if (string.IsNullOrWhiteSpace(
-                normalized))
-        {
-            throw new ApiException(
-                400,
-                "Напишите хотя бы пару слов");
-        }
-
-
-        if (normalized.Length >
-            TextMaxLength)
-        {
-            throw new ApiException(
-                400,
-                $"Текст заметки не должен быть длиннее {TextMaxLength} символов");
-        }
-
-
-        return normalized;
-    }
-
-
-    private static string? NormalizeOptionalText(
-        string? value)
-    {
-        return string.IsNullOrWhiteSpace(
-            value)
-            ? null
-            : value.Trim();
+            UserId = userId, Title = title.Trim(), Text = text.Trim(),
+            UpdatedAt = clock.GetUtcNow()
+        };
     }
 }

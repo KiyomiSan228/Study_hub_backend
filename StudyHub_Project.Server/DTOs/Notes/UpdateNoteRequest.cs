@@ -1,17 +1,14 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace StudyHub_Project.Server.DTOs.Notes;
 
 public class UpdateNoteRequest
 {
-    [MaxLength(200)]
-    public string? Title { get; set; }
+    [Required(ErrorMessage = "Введите заголовок")]
+    [MaxLength(200, ErrorMessage = "Запись слишком длинная")]
+    public string Title { get; set; } = "";
 
-    [Required(ErrorMessage = "Напишите хотя бы пару слов")]
-    [MaxLength(5000)]
+    [Required(ErrorMessage = "Запись не может быть пустой")]
+    [MaxLength(5000, ErrorMessage = "Запись слишком длинная")]
     public string Text { get; set; } = string.Empty;
-
-    public string? Category { get; set; }
-
-    public bool IsPinned { get; set; }
 }

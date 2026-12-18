@@ -1,6 +1,145 @@
-@StudyHub_Project.Server_HostAddress = http://localhost:5002
+@api = http://localhost:5000/api
+@token = replace-with-token
+@taskId = 1
+@sessionId = 1
+@roomId = replace-with-room-id
+@roomLink = replace-with-link
+@invitationId = replace-with-invitation-id
 
-GET {{StudyHub_Project.Server_HostAddress}}/weatherforecast/
-Accept: application/json
+### Регистрация в тестовом режиме. Подставьте значение token из ответа в @token.
+POST {{api}}/auth/register
+Content-Type: application/json
 
-###
+{
+  "name": "Анна",
+  "username": "anna_01",
+  "email": "anna01@example.org",
+  "phone": "+79990000001",
+  "password": "Example101",
+  "passwordRepeat": "Example101"
+}
+
+### Профиль
+GET {{api}}/auth/me
+Authorization: Bearer {{token}}
+
+### Создание задачи. Подставьте id из ответа в @taskId.
+POST {{api}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Разобрать транзакции",
+  "date": "2035-01-01",
+  "difficulty": "medium"
+}
+
+### Задачи за неделю выбранного дня, с понедельника по воскресенье
+GET {{api}}/tasks?date=2035-01-01&range=week&status=active&difficulty=medium&sort=difficulty
+Authorization: Bearer {{token}}
+
+### Просроченные активные задачи
+GET {{api}}/tasks?range=overdue
+Authorization: Bearer {{token}}
+
+### Подтверждённое выполнение через список или костёр
+POST {{api}}/tasks/{{taskId}}/complete
+Authorization: Bearer {{token}}
+
+### Костёр
+GET {{api}}/campfire
+Authorization: Bearer {{token}}
+
+### Запуск фокуса. Подставьте id из ответа в @sessionId.
+POST {{api}}/focus/sessions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "plannedSeconds": 1500 }
+
+### Пауза
+POST {{api}}/focus/sessions/{{sessionId}}/pause
+Authorization: Bearer {{token}}
+
+### Продолжение
+POST {{api}}/focus/sessions/{{sessionId}}/resume
+Authorization: Bearer {{token}}
+
+### Завершение
+POST {{api}}/focus/sessions/{{sessionId}}/finish
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "interrupted" }
+
+### Проверка состояния или итога сессии после повторного открытия приложения
+GET {{api}}/focus/sessions/{{sessionId}}
+Authorization: Bearer {{token}}
+
+### Статистика за день по московскому времени
+GET {{api}}/statistics?period=day
+Authorization: Bearer {{token}}
+
+### Создание открытой комнаты. Скопируйте room.id в @roomId и link в @roomLink.
+POST {{api}}/rooms
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Готовимся к защите",
+  "category": "ИТ",
+  "capacity": 4,
+  "isPrivate": false,
+  "address": "study-group"
+}
+
+### Текущая комната
+GET {{api}}/rooms/current
+Authorization: Bearer {{token}}
+
+### Фокус участника комнаты. Вставьте полученный id в @sessionId.
+POST {{api}}/focus/sessions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}" }
+
+### Ручное завершение фокуса в комнате
+POST {{api}}/focus/sessions/{{sessionId}}/finish
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "completed" }
+
+### Предпросмотр по ссылке. Для следующих примеров используйте токен второго пользователя.
+POST {{api}}/rooms/open
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "url": "{{roomLink}}" }
+
+### Вступление по ссылке. При переходе из другой комнаты добавьте к URL ?previousMembershipId=... после подтверждения.
+POST {{api}}/rooms/{{roomId}}/join
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "url": "{{roomLink}}" }
+
+### Другой способ входа. Получите id личного приглашения и roomId из списка.
+GET {{api}}/rooms/invitations
+Authorization: Bearer {{token}}
+
+### Предпросмотр по приглашению
+POST {{api}}/rooms/invitations/{{invitationId}}/open
+Authorization: Bearer {{token}}
+
+### Вступление по приглашению
+POST {{api}}/rooms/{{roomId}}/join
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "invitationId": "{{invitationId}}" }
+
+### Выход
+POST {{api}}/auth/logout
+Authorization: Bearer {{token}}

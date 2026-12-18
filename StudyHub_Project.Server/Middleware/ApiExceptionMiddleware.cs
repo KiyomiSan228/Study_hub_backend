@@ -1,62 +1,58 @@
-﻿using StudyHub_Project.Server.Exceptions;
+using StudyHub_Project.Server.Exceptions;
 
 namespace StudyHub_Project.Server.Middleware;
 
-public class ApiExceptionMiddleware
+public class ApiExceptionMiddleware(RequestDelegate next, ILogger<ApiExceptionMiddleware> logger)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<ApiExceptionMiddleware> _logger;
-
-    public ApiExceptionMiddleware(
-        RequestDelegate next,
-        ILogger<ApiExceptionMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
-
-    public async Task InvokeAsync(
-        HttpContext context)
+    public async Task InvokeAsync(HttpContext context)
     {
         try
         {
-            await _next(context);
+            await next(context);
         }
-        catch (ApiException exception)
+        catch (ApiException error) when (!context.Response.HasStarted)
         {
-            context.Response.Clear();
-
-            context.Response.StatusCode =
-                exception.StatusCode;
-
-            context.Response.ContentType =
-                "application/json";
-
-            await context.Response.WriteAsJsonAsync(
-                new
-                {
-                    message = exception.Message
-                });
+            context.Response.StatusCode = error.StatusCode;
+            await context.Response.WriteAsJsonAsync(new { message = error.Message });
         }
-        catch (Exception exception)
+        catch (Exception error) when (!context.Response.HasStarted)
         {
-            _logger.LogError(
-                exception,
-                "Необработанная ошибка сервера.");
-
-            context.Response.Clear();
-
-            context.Response.StatusCode =
-                StatusCodes.Status500InternalServerError;
-
-            context.Response.ContentType =
-                "application/json";
-
-            await context.Response.WriteAsJsonAsync(
-                new
-                {
-                    message = "Внутренняя ошибка сервера."
-                });
+            logger.LogError(error, "Необработанная ошибка сервера");
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            await context.Response.WriteAsJsonAsync(new { message = FailureMessage(context.Request) });
         }
+    }
+
+    // Подробности сбоя остаются в логе. Пользователь видит, какое действие не удалось.
+    private static string FailureMessage(HttpRequest request)
+    {
+        string? controller = request.RouteValues["controller"]?.ToString();
+        string? action = request.RouteValues["action"]?.ToString();
+        return (controller, action) switch
+        {
+            ("Auth", "Register") => "Не удалось создать аккаунт. Попробуйте позже",
+            ("Auth", "Login") => "Не удалось войти. Попробуйте позже",
+            ("Account", "Delete") => "Не удалось удалить аккаунт. Попробуйте позже",
+            (_, "Update" or "ChangePassword") => "Не удалось сохранить. Попробуйте позже",
+            ("Tasks", "Create") => "Не удалось создать задачу. Попробуйте позже",
+            ("Tasks", "Get") => "Не удалось загрузить задачи. Попробуйте позже",
+            ("Tasks", "Complete") => "Не удалось завершить задачу. Попробуйте ещё раз",
+            ("Tasks", "Fail") => "Не удалось обновить задачу. Попробуйте позже",
+            ("Tasks", "Delete") => "Не удалось удалить задачу. Попробуйте позже",
+            ("Focus", "Start") => "Не удалось запустить фокус. Попробуйте позже",
+            ("Focus", "Pause" or "Resume") => "Не удалось изменить состояние фокуса. Попробуйте ещё раз",
+            ("Notes", "Create") => "Не удалось сохранить запись. Попробуйте позже",
+            ("Notes", "Get") => "Не удалось загрузить записи. Попробуйте позже",
+            ("Notes", "Delete") => "Не удалось удалить. Попробуйте позже",
+            ("Statistics", "Get") => "Не удалось загрузить статистику. Попробуйте позже",
+            ("Campfire", "Get") => "Не удалось загрузить костёр. Попробуйте позже",
+            ("Friends", "Search" or "Card") => "Не удалось открыть карточку пользователя. Попробуйте позже",
+            ("Rooms", "Create") => "Не удалось создать комнату. Попробуйте позже",
+            ("Rooms", "Search") => "Не удалось загрузить список комнат. Попробуйте позже",
+            ("Rooms", "Invite") => "Не удалось отправить приглашение. Попробуйте позже",
+            ("Rooms", "Leave") => "Не удалось покинуть комнату. Попробуйте позже",
+            ("Rooms", "Send") => "Не удалось отправить сообщение. Попробуйте позже",
+            _ => "Не удалось выполнить действие. Попробуйте позже"
+        };
     }
 }
