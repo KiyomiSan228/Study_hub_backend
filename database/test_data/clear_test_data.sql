@@ -1,2 +1,1 @@
--- Удаление тестовых данных. Справочники не трогаются.
-delete from users where email like '%@studyhub.local';
+truncate table users, rooms restart identity cascade;
