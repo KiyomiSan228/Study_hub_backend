@@ -5,8 +5,8 @@ create table focus_sessions(
     planned_seconds integer not null,
     started_at timestamptz not null,
     ended_at timestamptz,
-    status_id smallint not null default 1 references focus_statuses
-    room_id bigint,
+    status_id smallint not null default 1 references focus_statuses,
+    room_id bigint
 );
 
 -- Статистика: время фокуса пользователя за период
