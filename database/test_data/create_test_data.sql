@@ -160,4 +160,7 @@ values
     (3, current_date - 3 + time '11:10', current_date - 3 + time '11:15'),
     (6, current_timestamp - interval '40 minutes', current_timestamp - interval '35 minutes');
 
+select setval('rooms_id_seq', (select max(id) from rooms));
+select setval('focus_sessions_id_seq', (select max(id) from focus_sessions));
+
 commit;
