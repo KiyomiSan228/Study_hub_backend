@@ -6,11 +6,11 @@ begin;
 insert into users (id, name, username, email, phone, password_hash, created_at)
 values
     ('0195a9c0-0001-7000-8000-000000000001', 'Демо-пользователь', 'demo', 'demo@studyhub.local', '+79990000000',
-     '$2a$11$GyhNBrGacHSdCDJy8ailcuHgIGFQ5z7y/AQ0WQs/ZfmWOYq8HpLT2', '2025-03-18 10:00:00+03'),
+     'AQAAAAIAAYagAAAAELSUlurLsYMZO1yahwE7HH+Au8VI3hY5NTNae4TC1xJPH8UjFNB2Jz4LpwR5GPPX0w==', '2025-03-18 10:00:00+03'),
     ('0195a9c0-0002-7000-8000-000000000002', 'Анна Иванова', 'anna', 'anna@studyhub.local', '+79991112233',
-     '$2a$11$GyhNBrGacHSdCDJy8ailcuHgIGFQ5z7y/AQ0WQs/ZfmWOYq8HpLT2', '2025-03-19 11:30:00+03'),
+     'AQAAAAIAAYagAAAAEBpgXRJVWLI1EN+lEAyUq7zoAwHpXU19jloOIPLypmwumUH0fqDXWZ8oHoC6EJO+Nw==', '2025-03-19 11:30:00+03'),
     ('0195a9c0-0003-7000-8000-000000000003', 'Пётр Смирнов', 'petr', 'petr@studyhub.local', '+79994445566',
-     '$2a$11$GyhNBrGacHSdCDJy8ailcuHgIGFQ5z7y/AQ0WQs/ZfmWOYq8HpLT2', '2025-03-20 09:00:00+03');
+     'AQAAAAIAAYagAAAAEOkgeD8lPOKW2xxWyUVEffc6ZxAjDMSbJAfipR7i79nAKbE45j3L7jxvayvvqTbXcQ==', '2025-03-20 09:00:00+03');
 
 -- костры. 
 insert into fires (user_id, logs, logs_updated_at)
