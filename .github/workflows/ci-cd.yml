@@ -97,7 +97,7 @@ jobs:
     steps:
       - name: Секреты деплоя не заданы
         if: env.DEPLOY_SSH_KEY == ''
-        run: echo "::warning::Деплой пропущен: владелец репозитория ещё не добавил секреты DEPLOY_*"
+        run: 'echo "::warning::Деплой пропущен, владелец репозитория ещё не добавил секреты DEPLOY_*"'
 
       - name: Деплой по SSH
         if: env.DEPLOY_SSH_KEY != ''
