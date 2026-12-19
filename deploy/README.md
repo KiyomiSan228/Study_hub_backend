@@ -60,8 +60,6 @@ sudo chmod 600 /home/studyhub-deploy/.ssh/authorized_keys
 | `DEPLOY_SSH_KEY` | содержимое приватного ключа `studyhub_deploy_key` целиком |
 | `DEPLOY_KNOWN_HOSTS` | вывод `ssh-keyscan -t ed25519 <сервер>`, сверенный с отпечатком на сервере |
 
-Workflow использует окружение `production`. В **Settings → Environments → production** можно ограничить деплой веткой `main` или требовать подтверждения.
-
 Передавайте приватный ключ через менеджер паролей, не через чат. После добавления секретов удалите локальные копии ключа.
 
 ## Ручной деплой и откат
