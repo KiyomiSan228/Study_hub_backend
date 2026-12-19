@@ -108,6 +108,13 @@ public static class StudyHubApplication
         app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
+         // Проверка доступности бэкенда и базы данных
+        app.MapGet("/api/health", async (NpgsqlDataSource db, CancellationToken ct) =>
+        {
+        });
+            await using var cmd = db.CreateCommand("SELECT 1");
+            await cmd.ExecuteScalarAsync(ct);
+            return Results.Text("ok");
         app.MapControllers();
         app.MapHub<StudyHubHub>("/api/live");
         return app;
