@@ -15,7 +15,7 @@ services:
       interval: 5s
       retries: 10
       
-    flyway:
+  flyway:
     image: redgate/flyway:13.15.0
     depends_on:
       db:
