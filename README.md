@@ -3,6 +3,8 @@ Backend for a productivity app "StudyHub".
 Backend: Salbieva Anastasia,
 DB engineer: Pavlova Ksenia
 
+CI/CD и деплой на сервер описаны в [deploy/README.md](deploy/README.md).
+
 ## Запуск StudyHub через Docker Compose
 
 Установите Docker с Compose v2 и запустите Docker Engine или Docker Desktop в режиме Linux-контейнеров. Понадобятся свободные порты `3000` и `8080`. Для первой сборки нужен доступ к реестрам образов, NuGet, npm и GitHub. Compose получает [фронтенд](https://github.com/milkabu264-png/studyhub-frontend) из ветки `main`.
