@@ -28,6 +28,32 @@ services:
     volumes:
       - ./database/migrations:/flyway/sql:ro
     command: migrate
-
+ backend:
+    build: ./StudyHub_Project.Server
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__StudyHub: "Host=db;Port=5432;Database=studyhub;Username=postgres"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Укажите пароль в .env}"
+      FrontendUrl: "http://localhost:3000"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      flyway:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+  frontend:
+    build: "https://github.com/milkabu264-png/studyhub-frontend.git#main"
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
 volumes:
   db_data:
