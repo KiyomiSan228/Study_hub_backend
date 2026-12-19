@@ -19,4 +19,6 @@ RUN apt-get update && \
 COPY --from=build /app/publish .
 USER app
 EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
+    CMD curl -fsS --max-time 4 http://localhost:8080/health || exit 1
 ENTRYPOINT ["dotnet", "StudyHub_Project.Server.dll"]

@@ -22,6 +22,7 @@ public static class StudyHubApplication
     {
         var services = builder.Services;
 
+        services.AddHealthChecks();
         services.AddSignalR();
         services.AddScoped<LiveUpdates>();
         services.AddControllers(options =>
@@ -52,9 +53,11 @@ public static class StudyHubApplication
         services.TryAddSingleton(TimeProvider.System);
         Database.ConfigureMapping();
         var connection = new NpgsqlConnectionStringBuilder(
-            builder.Configuration.GetConnectionString("StudyHub")
+            Environment.GetEnvironmentVariable("ConnectionStrings__StudyHub")
             ?? "Host=localhost;Port=5433;Database=studyhub;Username=postgres");
-        connection.Password ??= builder.Configuration["POSTGRES_PASSWORD"];
+        connection.Password ??= Environment.GetEnvironmentVariable("POSTGRES_PASSWORD");
+        if (string.IsNullOrWhiteSpace(connection.Password))
+            throw new InvalidOperationException("Задайте POSTGRES_PASSWORD в переменных окружения.");
         services.AddSingleton(_ => NpgsqlDataSource.Create(connection.ConnectionString));
         services.AddScoped<Database>();
         services.AddScoped<IUserRepository, UserRepository>();
@@ -108,13 +111,16 @@ public static class StudyHubApplication
         app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
-         // Проверка доступности бэкенда и базы данных
+        app.MapHealthChecks("/health").AllowAnonymous();
+
+        // Проверяем, что PostgreSQL принимает запросы.
         app.MapGet("/api/health", async (NpgsqlDataSource db, CancellationToken ct) =>
         {
-        });
             await using var cmd = db.CreateCommand("SELECT 1");
             await cmd.ExecuteScalarAsync(ct);
             return Results.Text("ok");
+        });
+
         app.MapControllers();
         app.MapHub<StudyHubHub>("/api/live");
         return app;

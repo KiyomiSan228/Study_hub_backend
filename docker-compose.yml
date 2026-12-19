@@ -6,15 +6,13 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Укажите пароль в .env}"
     command: ["postgres", "-c", "timezone=Europe/Moscow"]
-    ports:
-      - "5433:5432"
     volumes:
       - db_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d studyhub"]
       interval: 5s
       retries: 10
-      
+
   flyway:
     image: redgate/flyway:13.15.0
     depends_on:
@@ -28,13 +26,14 @@ services:
     volumes:
       - ./database/migrations:/flyway/sql:ro
     command: migrate
- backend:
+
+  backend:
     build: ./StudyHub_Project.Server
     environment:
       ASPNETCORE_URLS: "http://+:8080"
       ConnectionStrings__StudyHub: "Host=db;Port=5432;Database=studyhub;Username=postgres"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Укажите пароль в .env}"
-      FrontendUrl: "http://localhost:3000"
+      FrontendUrl: "${FRONTEND_URL:-http://localhost:3000}"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -48,6 +47,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+
   frontend:
     build: "https://github.com/milkabu264-png/studyhub-frontend.git#main"
     ports:
@@ -55,5 +55,6 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
 volumes:
   db_data:

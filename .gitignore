@@ -1,1 +1,56 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# .NET Backend
+bin/
+obj/
+
+# Frontend
+node_modules/
+dist/
+
+# Environment variables
 .env
+.env.*
+*.env
+*.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Local backup archive
+/StudyHub_Project.Server.zip
+
+# Editor configuration
+.editorconfig
+
+# Local backend documentation
+/StudyHub_Project.Server/README.md
+
+# Local backend tests
+/StudyHub_Project.Server/Tests/
+
+# Credentials and machine-specific settings
+**/secrets/
+**/.secrets/
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.secrets.json
+secrets.json
+credentials*.json
+service-account*.json
+appsettings.*.local.json
+appsettings.Local.json
+http-client.private.env.json
+http-client.env.json.user

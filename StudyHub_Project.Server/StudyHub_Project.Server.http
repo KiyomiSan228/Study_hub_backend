@@ -1,12 +1,13 @@
 @api = http://localhost:5000/api
-@token = replace-with-token
+@token = {{$processEnv STUDYHUB_HTTP_TOKEN}}
 @taskId = 1
 @sessionId = 1
 @roomId = replace-with-room-id
 @roomLink = replace-with-link
 @invitationId = replace-with-invitation-id
 
-### Регистрация в подключённой базе данных. Подставьте значение token из ответа в @token.
+### Регистрация в подключённой базе данных. Задайте STUDYHUB_HTTP_PASSWORD до запуска Visual Studio.
+# Для защищённых запросов задайте STUDYHUB_HTTP_TOKEN из ответа и перезапустите редактор.
 POST {{api}}/auth/register
 Content-Type: application/json
 
@@ -15,8 +16,8 @@ Content-Type: application/json
   "username": "anna_01",
   "email": "anna01@example.org",
   "phone": "+79990000001",
-  "password": "Example101",
-  "passwordRepeat": "Example101"
+  "password": "{{$processEnv STUDYHUB_HTTP_PASSWORD}}",
+  "passwordRepeat": "{{$processEnv STUDYHUB_HTTP_PASSWORD}}"
 }
 
 ### Профиль
