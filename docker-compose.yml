@@ -9,12 +9,24 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - ./database/migrations:/docker-entrypoint-initdb.d:ro
       - db_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d studyhub"]
       interval: 5s
       retries: 10
+  flyway:
+  image: redgate/flyway:13.15.0
+  depends_on:
+    db:
+      condition: service_healthy
+  environment:
+    FLYWAY_URL: jdbc:postgresql://db:5432/studyhub
+    FLYWAY_USER: postgres
+    FLYWAY_PASSWORD: "${POSTGRES_PASSWORD:?Укажите пароль в .env}"
+    FLYWAY_LOCATIONS: filesystem:/flyway/sql
+  volumes:
+    - ./database/migrations:/flyway/sql:ro
+  command: migrate
 
 volumes:
   db_data:
