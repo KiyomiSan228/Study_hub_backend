@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:18
+    restart: unless-stopped
     environment:
       POSTGRES_DB: studyhub
       POSTGRES_USER: postgres
@@ -29,6 +30,7 @@ services:
 
   backend:
     build: ./StudyHub_Project.Server
+    restart: unless-stopped
     environment:
       ASPNETCORE_URLS: "http://+:8080"
       ConnectionStrings__StudyHub: "Host=db;Port=5432;Database=studyhub;Username=postgres"
@@ -50,6 +52,7 @@ services:
 
   frontend:
     build: "https://github.com/milkabu264-png/studyhub-frontend.git#main"
+    restart: unless-stopped
     ports:
       - "127.0.0.1:3000:80"
     depends_on:

@@ -1,0 +1,111 @@
+# CI: сборка API и полный запуск Docker Compose (PostgreSQL → Flyway → backend → frontend) на каждый PR и push в main.
+# CD: после успешного CI на main сервер обновляет код, делает дамп базы, применяет миграции и перезапускает сервисы.
+# Деплой включается, когда владелец репозитория добавит секреты DEPLOY_* (deploy/README.md).
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Сборка API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Сборка
+        run: dotnet build StudyHub_Project.Server/StudyHub_Project.Server.csproj -c Release
+
+  compose:
+    name: Запуск всего приложения
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Окружение
+        run: |
+          printf 'POSTGRES_PASSWORD=%s\nFRONTEND_URL=http://localhost:3000\n' "$(openssl rand -hex 24)" > .env
+          docker compose config --quiet
+
+      - name: Сборка и запуск
+        run: docker compose up --build -d
+
+      - name: Сервисы healthy
+        run: |
+          for service in backend frontend; do
+            for i in $(seq 1 60); do
+              status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$service")")
+              [ "$status" = healthy ] && break
+              sleep 3
+            done
+            echo "$service: $status"
+            [ "$status" = healthy ]
+          done
+          # Flyway должен завершиться с кодом 0: все миграции применились к пустой базе
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq flyway)")" = 0
+
+      - name: Сценарий через фронтенд
+        run: |
+          set -eu
+          B=http://127.0.0.1:3000
+          J='Content-Type: application/json'
+          test "$(curl -fsS $B/api/health)" = ok
+          test "$(curl -s -o /dev/null -w '%{http_code}' $B/notebook)" = 200
+          P="Ci$(openssl rand -hex 6)1"
+          curl -fsS -H "$J" -d "{\"name\":\"CI\",\"username\":\"ci_user\",\"email\":\"ci@example.com\",\"phone\":\"+79990000001\",\"password\":\"$P\",\"passwordRepeat\":\"$P\"}" $B/api/auth/register >/dev/null
+          T=$(curl -fsS -H "$J" -d "{\"method\":\"email\",\"login\":\"ci@example.com\",\"password\":\"$P\"}" $B/api/auth/login | jq -r .token)
+          A="Authorization: Bearer $T"
+          curl -fsS -H "$A" $B/api/auth/me >/dev/null
+          curl -fsS -H "$A" -H "$J" -d "{\"title\":\"CI\",\"date\":\"$(date +%F)\",\"difficulty\":\"easy\"}" $B/api/tasks >/dev/null
+          test "$(curl -fsS -H "$A" $B/api/tasks | jq length)" = 1
+          curl -fsS -X POST -H "$A" "$B/api/live/negotiate?negotiateVersion=1" >/dev/null
+
+      - name: Логи
+        if: failure()
+        run: docker compose logs --tail 100
+
+  deploy:
+    name: Деплой на сервер
+    needs: [build, compose]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - name: Секреты деплоя не заданы
+        if: env.DEPLOY_SSH_KEY == ''
+        run: 'echo "::warning::Деплой пропущен, владелец репозитория ещё не добавил секреты DEPLOY_*"'
+
+      - name: Деплой по SSH
+        if: env.DEPLOY_SSH_KEY != ''
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # На сервере ключ ограничен командой деплоя: аргумент выбирает, что пересобрать
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" backend
